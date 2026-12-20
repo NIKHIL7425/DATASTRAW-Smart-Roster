@@ -1212,6 +1212,7 @@ function MonthlyCalendarPage() {
   );
 }
 
+
 function ManagementPage({ page }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1225,6 +1226,12 @@ function ManagementPage({ page }) {
     email: "",
     phone: "",
     role: "employee"
+  });
+
+  const [showBrandForm, setShowBrandForm] = useState(false);
+  const [brandForm, setBrandForm] = useState({
+    name: "",
+    description: ""
   });
 
   const [saving, setSaving] = useState(false);
@@ -1279,7 +1286,7 @@ function ManagementPage({ page }) {
     return String(value);
   };
 
-  // OPEN EDIT EMPLOYEE FORM
+  // EDIT EMPLOYEE
   const openEditForm = (employee) => {
     setEditingEmployee(employee);
 
@@ -1310,9 +1317,7 @@ function ManagementPage({ page }) {
         `${API_URL}/employees/${editingEmployee.id}`,
         {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...editForm,
             phone: editForm.phone.trim() || null
@@ -1367,12 +1372,8 @@ function ManagementPage({ page }) {
         `${API_URL}/employees/${employee.id}`,
         {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            is_active: newStatus
-          })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_active: newStatus })
         }
       );
 
@@ -1401,6 +1402,45 @@ function ManagementPage({ page }) {
       );
     } catch (err) {
       setActionError(err.message);
+    }
+  };
+
+  // CREATE BRAND
+  const handleCreateBrand = async (e) => {
+    e.preventDefault();
+
+    setSaving(true);
+    setActionMessage("");
+    setActionError("");
+
+    try {
+      const response = await fetch(`${API_URL}/brands/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: brandForm.name.trim(),
+          description: brandForm.description.trim() || null
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : JSON.stringify(result.detail || result)
+        );
+      }
+
+      setRecords((previous) => [...previous, result]);
+      setBrandForm({ name: "", description: "" });
+      setShowBrandForm(false);
+      setActionMessage("Brand created successfully!");
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -1449,18 +1489,38 @@ function ManagementPage({ page }) {
             <p>Live records from DATASTRAW PostgreSQL database</p>
           </div>
 
-          <button
-            type="button"
-            onClick={loadRecords}
-            className="primary-btn"
-            style={{ padding: "10px 15px" }}
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            {page === "Brands" && (
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => {
+                  setBrandForm({ name: "", description: "" });
+                  setActionMessage("");
+                  setActionError("");
+                  setShowBrandForm(true);
+                }}
+                style={{ padding: "10px 15px" }}
+              >
+                <Plus size={16} />
+                Add Brand
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={loadRecords}
+              disabled={loading}
+              className="primary-btn"
+              style={{ padding: "10px 15px" }}
+            >
+              <RefreshCw size={16} />
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
         </div>
 
-        {page === "Employees" && (
+        {(page === "Employees" || page === "Brands") && (
           <div style={{ margin: "20px 0" }}>
             <div
               style={{
@@ -1475,10 +1535,9 @@ function ManagementPage({ page }) {
               }}
             >
               <Search size={18} color="#9299a7" />
-
               <input
                 type="text"
-                placeholder="Search by employee name, code or email..."
+                placeholder={`Search ${page.toLowerCase()}...`}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
@@ -1507,9 +1566,7 @@ function ManagementPage({ page }) {
 
         {loading && <p>Loading {page.toLowerCase()}...</p>}
 
-        {error && (
-          <p style={{ color: "red" }}>{error}</p>
-        )}
+        {error && <p style={{ color: "red" }}>{error}</p>}
 
         {!loading && !error && filteredRecords.length > 0 && (
           <div className="table-wrapper">
@@ -1521,7 +1578,6 @@ function ManagementPage({ page }) {
                       {column.replaceAll("_", " ").toUpperCase()}
                     </th>
                   ))}
-
                   {page === "Employees" && <th>ACTIONS</th>}
                 </tr>
               </thead>
@@ -1612,40 +1668,10 @@ function ManagementPage({ page }) {
       </section>
 
       {/* EDIT EMPLOYEE POPUP */}
-
       {editingEmployee && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(15, 23, 42, 0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            padding: "20px"
-          }}
-        >
-          <div
-            style={{
-              background: "#fff",
-              width: "100%",
-              maxWidth: "500px",
-              padding: "28px",
-              borderRadius: "14px",
-              boxShadow: "0 15px 50px rgba(0,0,0,0.2)",
-              maxHeight: "90vh",
-              overflowY: "auto"
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "20px"
-              }}
-            >
+        <div style={modalOverlayStyle}>
+          <div style={modalContentStyle}>
+            <div style={modalHeaderStyle}>
               <div>
                 <h2 style={{ margin: 0 }}>Edit Employee</h2>
                 <p style={{ color: "#8b93a1", marginTop: "6px" }}>
@@ -1657,13 +1683,7 @@ function ManagementPage({ page }) {
                 type="button"
                 onClick={() => setEditingEmployee(null)}
                 disabled={saving}
-                style={{
-                  border: "none",
-                  background: "#f1f2f6",
-                  padding: "9px",
-                  borderRadius: "8px",
-                  cursor: "pointer"
-                }}
+                style={closeButtonStyle}
               >
                 <X size={19} />
               </button>
@@ -1678,10 +1698,7 @@ function ManagementPage({ page }) {
                   maxLength={30}
                   value={editForm.employee_code}
                   onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      employee_code: e.target.value
-                    })
+                    setEditForm({ ...editForm, employee_code: e.target.value })
                   }
                   style={formInputStyle}
                 />
@@ -1695,10 +1712,7 @@ function ManagementPage({ page }) {
                   maxLength={150}
                   value={editForm.full_name}
                   onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      full_name: e.target.value
-                    })
+                    setEditForm({ ...editForm, full_name: e.target.value })
                   }
                   style={formInputStyle}
                 />
@@ -1711,10 +1725,7 @@ function ManagementPage({ page }) {
                   required
                   value={editForm.email}
                   onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      email: e.target.value
-                    })
+                    setEditForm({ ...editForm, email: e.target.value })
                   }
                   style={formInputStyle}
                 />
@@ -1726,10 +1737,7 @@ function ManagementPage({ page }) {
                   maxLength={20}
                   value={editForm.phone}
                   onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      phone: e.target.value
-                    })
+                    setEditForm({ ...editForm, phone: e.target.value })
                   }
                   style={formInputStyle}
                 />
@@ -1740,10 +1748,7 @@ function ManagementPage({ page }) {
                 <select
                   value={editForm.role}
                   onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      role: e.target.value
-                    })
+                    setEditForm({ ...editForm, role: e.target.value })
                   }
                   style={formInputStyle}
                 >
@@ -1759,10 +1764,7 @@ function ManagementPage({ page }) {
                   type="submit"
                   className="primary-btn"
                   disabled={saving}
-                  style={{
-                    flex: 1,
-                    justifyContent: "center"
-                  }}
+                  style={{ flex: 1, justifyContent: "center" }}
                 >
                   {saving ? "Updating..." : "Update Employee"}
                 </button>
@@ -1771,13 +1773,87 @@ function ManagementPage({ page }) {
                   type="button"
                   onClick={() => setEditingEmployee(null)}
                   disabled={saving}
-                  style={{
-                    padding: "12px 18px",
-                    border: "1px solid #ddd",
-                    borderRadius: "8px",
-                    background: "#fff",
-                    cursor: "pointer"
-                  }}
+                  style={cancelButtonStyle}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ADD BRAND POPUP */}
+      {showBrandForm && (
+        <div style={modalOverlayStyle}>
+          <div style={modalContentStyle}>
+            <div style={modalHeaderStyle}>
+              <div>
+                <h2 style={{ margin: 0 }}>Add New Brand</h2>
+                <p style={{ color: "#8b93a1", marginTop: "6px" }}>
+                  Enter brand information
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBrandForm(false)}
+                disabled={saving}
+                style={closeButtonStyle}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBrand}>
+              <div style={{ marginBottom: "16px" }}>
+                <label>Brand Name *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={150}
+                  placeholder="Enter brand name"
+                  value={brandForm.name}
+                  onChange={(e) =>
+                    setBrandForm({ ...brandForm, name: e.target.value })
+                  }
+                  style={formInputStyle}
+                />
+              </div>
+
+              <div style={{ marginBottom: "22px" }}>
+                <label>Description</label>
+                <textarea
+                  rows={4}
+                  maxLength={255}
+                  placeholder="Enter brand description (optional)"
+                  value={brandForm.description}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      description: e.target.value
+                    })
+                  }
+                  style={{ ...formInputStyle, resize: "vertical" }}
+                />
+              </div>
+
+              <div style={{ display: "flex", gap: "12px" }}>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={saving}
+                  style={{ flex: 1, justifyContent: "center" }}
+                >
+                  {saving ? "Saving..." : "Save Brand"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowBrandForm(false)}
+                  disabled={saving}
+                  style={cancelButtonStyle}
                 >
                   Cancel
                 </button>
@@ -1789,6 +1865,52 @@ function ManagementPage({ page }) {
     </>
   );
 }
+
+const modalOverlayStyle = {
+  position: "fixed",
+  inset: 0,
+  background: "rgba(15, 23, 42, 0.55)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  zIndex: 1100,
+  padding: "20px"
+};
+
+const modalContentStyle = {
+  background: "#fff",
+  width: "100%",
+  maxWidth: "500px",
+  padding: "28px",
+  borderRadius: "14px",
+  boxShadow: "0 15px 50px rgba(0,0,0,0.2)",
+  maxHeight: "90vh",
+  overflowY: "auto"
+};
+
+const modalHeaderStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  marginBottom: "20px"
+};
+
+const closeButtonStyle = {
+  border: "none",
+  background: "#f1f2f6",
+  padding: "9px",
+  borderRadius: "8px",
+  cursor: "pointer"
+};
+
+const cancelButtonStyle = {
+  padding: "12px 18px",
+  border: "1px solid #ddd",
+  borderRadius: "8px",
+  background: "#fff",
+  cursor: "pointer"
+};
+
 export default function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
