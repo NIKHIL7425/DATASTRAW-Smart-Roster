@@ -16,8 +16,16 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+# Support both SQLAlchemy URL objects and string DATABASE_URL values
+def get_database_url():
+    if hasattr(DATABASE_URL, "render_as_string"):
+        return DATABASE_URL.render_as_string(hide_password=False)
+
+    return DATABASE_URL
+
+
 def run_migrations_offline():
-    url = DATABASE_URL.render_as_string(hide_password=False)
+    url = get_database_url()
 
     context.configure(
         url=url,
@@ -34,9 +42,7 @@ def run_migrations_offline():
 def run_migrations_online():
     configuration = config.get_section(config.config_ini_section) or {}
 
-    configuration["sqlalchemy.url"] = DATABASE_URL.render_as_string(
-        hide_password=False
-    )
+    configuration["sqlalchemy.url"] = get_database_url()
 
     connectable = engine_from_config(
         configuration,
